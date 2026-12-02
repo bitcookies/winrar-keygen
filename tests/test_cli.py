@@ -52,7 +52,7 @@ class CliTests(unittest.TestCase):
     def test_help_and_version(self):
         self.assertIn(b"Usage:", self.run_cli("--help").stdout)
         self.assertIn(b"Usage:", self.run_cli().stdout)
-        self.assertIn(b"winrar-keygen v4.3.0", self.run_cli("--version").stdout)
+        self.assertIn(b"winrar-keygen v4.3.1", self.run_cli("--version").stdout)
         self.assertEqual(list(self.cwd.iterdir()), [])
 
     def test_known_fields(self):

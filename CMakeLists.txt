@@ -9,7 +9,7 @@ if(MSVC)
 endif()
 
 # Version
-set(APP_VERSION "4.3.0")
+set(APP_VERSION "4.3.1")
 
 add_executable(winrar-keygen
     _tmain.cpp

@@ -25,7 +25,7 @@
 #endif
 
 #ifndef APP_VERSION
-#define APP_VERSION "4.3.0"
+#define APP_VERSION "4.3.1"
 #endif
 
 #ifdef _WIN32
