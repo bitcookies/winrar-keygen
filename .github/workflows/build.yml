@@ -4,12 +4,6 @@ env:
 permissions:
   contents: read
 on:
-  push:
-    branches: [master, dev/review-pr-47]
-    paths-ignore: ['**/*.md', '**/*.markdown', 'assets/**']
-  pull_request:
-    branches: [master]
-    paths-ignore: ['**/*.md', '**/*.markdown', 'assets/**']
   workflow_dispatch:
     inputs:
       windows_x64:
@@ -40,7 +34,7 @@ on:
 jobs:
   # --- Windows x64 build (MSBuild + vcpkg) ---
   windows-x64:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.windows_x64 }}
+    if: ${{ inputs.windows_x64 }}
     name: Windows x64
     runs-on: windows-2025
     steps:
@@ -138,7 +132,7 @@ jobs:
 
   # --- Windows x86 build (MSBuild + vcpkg) ---
   windows-x86:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.windows_x86 }}
+    if: ${{ inputs.windows_x86 }}
     name: Windows x86
     runs-on: windows-2025
     steps:
@@ -227,7 +221,7 @@ jobs:
 
   # --- Windows ARM64 build (MSBuild + vcpkg) ---
   windows-arm64:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.windows_arm64 }}
+    if: ${{ inputs.windows_arm64 }}
     name: Windows ARM64
     runs-on: windows-2025
     steps:
@@ -316,7 +310,7 @@ jobs:
 
   # --- Linux x64 build (CMake) ---
   linux-x64:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.linux_x64 }}
+    if: ${{ inputs.linux_x64 }}
     name: Linux x64
     runs-on: ubuntu-latest
     steps:
@@ -349,7 +343,7 @@ jobs:
 
   # --- Linux ARM64 build (native runner) ---
   linux-arm64:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.linux_arm64 }}
+    if: ${{ inputs.linux_arm64 }}
     name: Linux ARM64
     runs-on: ubuntu-24.04-arm
     steps:
@@ -382,7 +376,7 @@ jobs:
 
   # --- macOS ARM64 build (CMake) ---
   macos:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.macos_arm64 }}
+    if: ${{ inputs.macos_arm64 }}
     name: macOS ARM64
     runs-on: macos-latest
     steps:
