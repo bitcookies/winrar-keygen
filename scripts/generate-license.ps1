@@ -21,11 +21,17 @@ if ($env:KEY_ENCODING -notin @('ascii', 'ansi', 'utf8')) {
 if ($Archive -and [string]::IsNullOrEmpty($env:ZIP_PWD)) {
     throw 'An archive password is required.'
 }
+if ($Archive -and $env:ZIP_PWD -match '[\r\n]') {
+    throw 'An archive password must be a single line.'
+}
 
 # Environment values remain native arguments; never interpolate them into code.
 & $exe "$env:KEY_USERNAME" "$env:KEY_LICENSE_NAME" -e "$env:KEY_ENCODING"
 if ($LASTEXITCODE -ne 0) { throw 'Key generation failed.' }
 if ($Archive) {
-    & 7z a rarreg.7z rarreg.key "-p$env:ZIP_PWD"
+    # 7-Zip parses quotes itself on Windows. Use its password prompts instead
+    # of command-line escaping, and provide creation plus confirmation input.
+    $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    @($env:ZIP_PWD, $env:ZIP_PWD) | & 7z a rarreg.7z rarreg.key -p -sccUTF-8
     if ($LASTEXITCODE -ne 0) { throw 'License archive creation failed.' }
 }

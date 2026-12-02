@@ -33,6 +33,7 @@ class WorkflowTests(unittest.TestCase):
         prefix = ""
         if fake_zip:
             prefix = """function global:7z {
+    $input | ConvertTo-Json -Compress | Set-Content -LiteralPath zip-input.json
     $args | ConvertTo-Json -Compress | Set-Content -LiteralPath zip-args.json
     $global:LASTEXITCODE = [int]$env:TEST_ZIP_EXIT
     if ($global:LASTEXITCODE -eq 0) { Set-Content -LiteralPath rarreg.7z -Value fake }
@@ -56,7 +57,9 @@ class WorkflowTests(unittest.TestCase):
     def test_password_argument(self):
         self.run_script(archive=True, fake_zip=True)
         args = json.loads((self.root / "zip-args.json").read_text(encoding="utf-8-sig"))
-        self.assertEqual(args, ["a", "rarreg.7z", "rarreg.key", "-p" + self.env["ZIP_PWD"]])
+        self.assertEqual(args, ["a", "rarreg.7z", "rarreg.key", "-p", "-sccUTF-8"])
+        passwords = json.loads((self.root / "zip-input.json").read_text(encoding="utf-8-sig"))
+        self.assertEqual(passwords, [self.env["ZIP_PWD"], self.env["ZIP_PWD"]])
 
     def test_failed_archiver(self):
         self.env["TEST_ZIP_EXIT"] = "2"
@@ -80,6 +83,13 @@ class WorkflowTests(unittest.TestCase):
         self.run_script(archive=True, fake_zip=True, success=False)
         self.assertFalse((self.root / "rarreg.key").exists())
 
+    def test_multiline_archive_password(self):
+        for password in ("first\nsecond", "first\rsecond"):
+            with self.subTest(password=password):
+                self.env["ZIP_PWD"] = password
+                self.run_script(archive=True, fake_zip=True, success=False)
+                self.assertFalse((self.root / "rarreg.key").exists())
+
     def test_integrity_failures(self):
         exe = self.root / "bin/x64-Release/winrar-keygen.exe"
         checksum = exe.with_suffix(".exe.sha256")
@@ -102,10 +112,21 @@ class WorkflowTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("7z"), "7z is required for the real archive round trip")
     def test_encrypted_archive_round_trip(self):
-        self.run_script(archive=True)
-        result = subprocess.run([shutil.which("7z"), "t", str(self.root / "rarreg.7z"),
-                                 "-p" + self.env["ZIP_PWD"]], capture_output=True, timeout=30)
-        self.assertEqual(result.returncode, 0, result.stdout.decode("utf-8", "replace"))
+        passwords = [self.env["ZIP_PWD"], '中文密码 "引号" \\ 路径\\', '-leading space and trailing ']
+        for password in passwords:
+            with self.subTest(password=password):
+                archive = self.root / "rarreg.7z"
+                archive.unlink(missing_ok=True)
+                self.env["ZIP_PWD"] = password
+                self.run_script(archive=True)
+                for candidate, success in ((password, True), ("wrong password", False)):
+                    result = subprocess.run(
+                        [shutil.which("7z"), "t", str(archive), "-sccUTF-8"],
+                        input=(candidate + "\n").encode("utf-8"), capture_output=True, timeout=30)
+                    if success:
+                        self.assertEqual(result.returncode, 0, result.stdout.decode("utf-8", "replace"))
+                    else:
+                        self.assertNotEqual(result.returncode, 0, "archive must require the correct password")
 
 
 if __name__ == "__main__":
