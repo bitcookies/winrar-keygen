@@ -1,0 +1,384 @@
+<Project>
+  <!--
+    Post-build/publish: patch Win32 VERSIONINFO language from Neutral (0x0000) to en-US (0x0409).
+    .NET SDK always generates language-neutral version resources; this fixes that.
+
+    Two tasks:
+    - PatchVersionLanguage: uses Win32 API (safe for DLLs, NOT safe for single-file exes)
+    - PatchVersionLanguageBinary: raw byte patching (safe for single-file exes, preserves bundle)
+  -->
+
+  <!-- ===== Task 1: Win32 API approach (for DLL after Build) ===== -->
+  <UsingTask TaskName="PatchVersionLanguage" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <TargetPath ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.Runtime.InteropServices" />
+      <Code Type="Method" Language="cs">
+<![CDATA[
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern IntPtr BeginUpdateResource(string pFileName, bool bDeleteExistingResources);
+
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern bool UpdateResource(IntPtr hUpdate, IntPtr lpType, IntPtr lpName, ushort wLanguage, IntPtr lpData, uint cb);
+
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern bool UpdateResource(IntPtr hUpdate, IntPtr lpType, IntPtr lpName, ushort wLanguage, byte[] lpData, uint cb);
+
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern bool EndUpdateResource(IntPtr hUpdate, bool fDiscard);
+
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern IntPtr FindResourceEx(IntPtr hModule, IntPtr lpType, IntPtr lpName, ushort wLanguage);
+
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern IntPtr LoadResource(IntPtr hModule, IntPtr hResInfo);
+
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern IntPtr LockResource(IntPtr hResData);
+
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern uint SizeofResource(IntPtr hModule, IntPtr hResInfo);
+
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern IntPtr LoadLibraryEx(string lpLibFileName, IntPtr hFile, uint dwFlags);
+
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern bool FreeLibrary(IntPtr hModule);
+
+const uint LOAD_LIBRARY_AS_DATAFILE = 0x00000002;
+static readonly IntPtr RT_VERSION = new IntPtr(16);
+
+public override bool Execute()
+{
+    try
+    {
+        IntPtr hModule = LoadLibraryEx(TargetPath, IntPtr.Zero, LOAD_LIBRARY_AS_DATAFILE);
+        if (hModule == IntPtr.Zero) { Log.LogMessage("PatchVersionLanguage: Could not load module, skipping."); return true; }
+
+        IntPtr hResInfo = FindResourceEx(hModule, RT_VERSION, new IntPtr(1), 0x0000);
+        if (hResInfo == IntPtr.Zero) { FreeLibrary(hModule); Log.LogMessage("PatchVersionLanguage: No neutral version resource found, skipping."); return true; }
+
+        uint size = SizeofResource(hModule, hResInfo);
+        IntPtr hResData = LoadResource(hModule, hResInfo);
+        IntPtr pData = LockResource(hResData);
+
+        byte[] resData = new byte[size];
+        Marshal.Copy(pData, resData, 0, (int)size);
+        FreeLibrary(hModule);
+
+        // Patch translation entry: 0x0000 0x04B0 -> 0x0409 0x04B0
+        for (int i = 0; i < resData.Length - 3; i++)
+        {
+            if (resData[i] == 0x00 && resData[i+1] == 0x00 &&
+                resData[i+2] == 0xB0 && resData[i+3] == 0x04)
+            {
+                resData[i] = 0x09;
+                resData[i+1] = 0x04;
+                break;
+            }
+        }
+
+        // Patch StringFileInfo key "000004b0" -> "040904b0" (UTF-16LE)
+        byte[] oldKey = System.Text.Encoding.Unicode.GetBytes("000004b0");
+        byte[] newKey = System.Text.Encoding.Unicode.GetBytes("040904b0");
+        for (int i = 0; i < resData.Length - oldKey.Length; i++)
+        {
+            bool match = true;
+            for (int j = 0; j < oldKey.Length; j++)
+            {
+                if (resData[i+j] != oldKey[j]) { match = false; break; }
+            }
+            if (match)
+            {
+                Array.Copy(newKey, 0, resData, i, newKey.Length);
+                break;
+            }
+        }
+
+        IntPtr hUpdate = BeginUpdateResource(TargetPath, false);
+        if (hUpdate == IntPtr.Zero) { Log.LogWarning("PatchVersionLanguage: BeginUpdateResource failed."); return true; }
+
+        UpdateResource(hUpdate, RT_VERSION, new IntPtr(1), 0x0000, IntPtr.Zero, 0);
+        UpdateResource(hUpdate, RT_VERSION, new IntPtr(1), 0x0409, resData, (uint)resData.Length);
+        EndUpdateResource(hUpdate, false);
+
+        Log.LogMessage(MessageImportance.High, "PatchVersionLanguage: Patched VERSIONINFO to en-US (Win32 API).");
+    }
+    catch (Exception ex)
+    {
+        Log.LogWarning("PatchVersionLanguage: " + ex.Message);
+    }
+    return true;
+}
+]]>
+      </Code>
+    </Task>
+  </UsingTask>
+
+  <!-- ===== Task 2: Bundle-safe Win32 API patching (for single-file exe after Publish) ===== -->
+  <!--
+    Single-file .NET exes = native PE apphost + appended bundle payload.
+    Win32 UpdateResource API truncates the bundle, so we:
+    1. Find the bundle marker and save the bundle data
+    2. Use UpdateResource to properly patch all version resource structures
+    3. Restore the bundle data and fix the offset pointer
+  -->
+  <UsingTask TaskName="PatchVersionLanguageBundleSafe" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <TargetPath ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Runtime.InteropServices" />
+      <Code Type="Method" Language="cs">
+<![CDATA[
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern IntPtr BeginUpdateResource(string pFileName, bool bDeleteExistingResources);
+
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern bool UpdateResource(IntPtr hUpdate, IntPtr lpType, IntPtr lpName, ushort wLanguage, IntPtr lpData, uint cb);
+
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern bool UpdateResource(IntPtr hUpdate, IntPtr lpType, IntPtr lpName, ushort wLanguage, byte[] lpData, uint cb);
+
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern bool EndUpdateResource(IntPtr hUpdate, bool fDiscard);
+
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern IntPtr FindResourceEx(IntPtr hModule, IntPtr lpType, IntPtr lpName, ushort wLanguage);
+
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern IntPtr LoadResource(IntPtr hModule, IntPtr hResInfo);
+
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern IntPtr LockResource(IntPtr hResData);
+
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern uint SizeofResource(IntPtr hModule, IntPtr hResInfo);
+
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern IntPtr LoadLibraryEx(string lpLibFileName, IntPtr hFile, uint dwFlags);
+
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern bool FreeLibrary(IntPtr hModule);
+
+const uint LOAD_LIBRARY_AS_DATAFILE = 0x00000002;
+static readonly IntPtr RT_VERSION = new IntPtr(16);
+
+// .NET single-file bundle marker: SHA-256 of "bundle_marker"
+static readonly byte[] BundleMarker = new byte[] {
+    0x8b, 0x12, 0x02, 0xb9, 0x6a, 0x61, 0x20, 0x38,
+    0x72, 0x7b, 0x93, 0x02, 0x14, 0xd7, 0xa0, 0x32,
+    0x13, 0xf5, 0xb9, 0xe6, 0xef, 0xae, 0x33, 0x18,
+    0xee, 0x3b, 0x2d, 0xce, 0x24, 0xb3, 0x6a, 0xae
+};
+
+static int FindBytes(byte[] data, byte[] pattern, int start, int end)
+{
+    for (int i = start; i <= end - pattern.Length; i++)
+    {
+        bool match = true;
+        for (int j = 0; j < pattern.Length; j++)
+        {
+            if (data[i + j] != pattern[j]) { match = false; break; }
+        }
+        if (match) return i;
+    }
+    return -1;
+}
+
+public override bool Execute()
+{
+    try
+    {
+        if (!File.Exists(TargetPath))
+        {
+            Log.LogMessage("PatchVersionLanguageBundleSafe: File not found, skipping.");
+            return true;
+        }
+
+        byte[] originalData = File.ReadAllBytes(TargetPath);
+
+        // Step 1: Find the .NET single-file bundle marker and save bundle data
+        int markerPos = FindBytes(originalData, BundleMarker, 0, originalData.Length);
+        byte[] bundleData = null;
+        long bundleHeaderOffset = 0;
+        int bundleDataStart = 0;
+
+        if (markerPos >= 8)
+        {
+            // .NET bundle format: [8-byte offset][32-byte signature]
+            // The offset is stored 8 bytes BEFORE the signature
+            int offsetPos = markerPos - 8;
+            bundleHeaderOffset = BitConverter.ToInt64(originalData, offsetPos);
+
+            if (bundleHeaderOffset > 0 && bundleHeaderOffset < originalData.Length)
+            {
+                bundleDataStart = (int)bundleHeaderOffset;
+                // Actually, bundle data starts BEFORE the header (file entries come first)
+                // But the marker offset points to the bundle header (manifest).
+                // The actual appended data starts right after the PE.
+                // We need to find PE end = end of last section.
+
+                // Parse PE to find end of sections
+                int peOffset = originalData[0x3C] | (originalData[0x3D] << 8) |
+                               (originalData[0x3E] << 16) | (originalData[0x3F] << 24);
+                int numSections = originalData[peOffset + 6] | (originalData[peOffset + 7] << 8);
+                int optHeaderSize = originalData[peOffset + 20] | (originalData[peOffset + 21] << 8);
+                int secHdrStart = peOffset + 24 + optHeaderSize;
+
+                int peEnd = 0;
+                for (int s = 0; s < numSections; s++)
+                {
+                    int hdr = secHdrStart + s * 40;
+                    int rawSize = originalData[hdr+16] | (originalData[hdr+17]<<8) |
+                                  (originalData[hdr+18]<<16) | (originalData[hdr+19]<<24);
+                    int rawOff  = originalData[hdr+20] | (originalData[hdr+21]<<8) |
+                                  (originalData[hdr+22]<<16) | (originalData[hdr+23]<<24);
+                    int end = rawOff + rawSize;
+                    if (end > peEnd) peEnd = end;
+                }
+
+                bundleDataStart = peEnd;
+                int bundleLength = originalData.Length - bundleDataStart;
+                bundleData = new byte[bundleLength];
+                Array.Copy(originalData, bundleDataStart, bundleData, 0, bundleLength);
+
+                Log.LogMessage(MessageImportance.Normal,
+                    "PatchVersionLanguageBundleSafe: Bundle marker at 0x" + markerPos.ToString("X") +
+                    ", PE ends at 0x" + peEnd.ToString("X") +
+                    ", bundle data = " + bundleLength + " bytes");
+            }
+        }
+
+        // Step 2: Use Win32 API to patch the version resource (same as Task 1)
+        IntPtr hModule = LoadLibraryEx(TargetPath, IntPtr.Zero, LOAD_LIBRARY_AS_DATAFILE);
+        if (hModule == IntPtr.Zero)
+        {
+            Log.LogMessage("PatchVersionLanguageBundleSafe: Could not load module, skipping.");
+            return true;
+        }
+
+        IntPtr hResInfo = FindResourceEx(hModule, RT_VERSION, new IntPtr(1), 0x0000);
+        if (hResInfo == IntPtr.Zero)
+        {
+            FreeLibrary(hModule);
+            Log.LogMessage("PatchVersionLanguageBundleSafe: No neutral version resource, skipping.");
+            return true;
+        }
+
+        uint size = SizeofResource(hModule, hResInfo);
+        IntPtr hResData = LoadResource(hModule, hResInfo);
+        IntPtr pData = LockResource(hResData);
+
+        byte[] resData = new byte[size];
+        Marshal.Copy(pData, resData, 0, (int)size);
+        FreeLibrary(hModule);
+
+        // Patch translation entry in version data
+        for (int i = 0; i < resData.Length - 3; i++)
+        {
+            if (resData[i] == 0x00 && resData[i+1] == 0x00 &&
+                resData[i+2] == 0xB0 && resData[i+3] == 0x04)
+            {
+                resData[i] = 0x09;
+                resData[i+1] = 0x04;
+                break;
+            }
+        }
+
+        // Patch StringFileInfo key
+        byte[] oldKey = System.Text.Encoding.Unicode.GetBytes("000004b0");
+        byte[] newKey = System.Text.Encoding.Unicode.GetBytes("040904b0");
+        for (int i = 0; i < resData.Length - oldKey.Length; i++)
+        {
+            bool match = true;
+            for (int j = 0; j < oldKey.Length; j++)
+            {
+                if (resData[i+j] != oldKey[j]) { match = false; break; }
+            }
+            if (match)
+            {
+                Array.Copy(newKey, 0, resData, i, newKey.Length);
+                break;
+            }
+        }
+
+        // Apply resource update (this truncates any appended data!)
+        IntPtr hUpdate = BeginUpdateResource(TargetPath, false);
+        if (hUpdate == IntPtr.Zero)
+        {
+            Log.LogWarning("PatchVersionLanguageBundleSafe: BeginUpdateResource failed.");
+            return true;
+        }
+
+        UpdateResource(hUpdate, RT_VERSION, new IntPtr(1), 0x0000, IntPtr.Zero, 0);
+        UpdateResource(hUpdate, RT_VERSION, new IntPtr(1), 0x0409, resData, (uint)resData.Length);
+        EndUpdateResource(hUpdate, false);
+
+        // Step 3: Restore the bundle data if this was a single-file exe
+        if (bundleData != null)
+        {
+            byte[] patchedPe = File.ReadAllBytes(TargetPath);
+            long newBundleDataStart = patchedPe.Length;
+
+            // Recalculate the bundle header offset within the restored data
+            long oldBundleRelativeOffset = bundleHeaderOffset - bundleDataStart;
+            long newBundleHeaderOffset = newBundleDataStart + oldBundleRelativeOffset;
+
+            // Find the marker in the patched PE and update the offset
+            int newMarkerPos = FindBytes(patchedPe, BundleMarker, 0, patchedPe.Length);
+
+            using (var fs = new FileStream(TargetPath, FileMode.Open, FileAccess.Write))
+            {
+                // Append bundle data
+                fs.Seek(0, SeekOrigin.End);
+                fs.Write(bundleData, 0, bundleData.Length);
+
+                // Fix the bundle header offset pointer (8 bytes BEFORE the marker)
+                if (newMarkerPos >= 8)
+                {
+                    fs.Seek(newMarkerPos - 8, SeekOrigin.Begin);
+                    byte[] offsetBytes = BitConverter.GetBytes(newBundleHeaderOffset);
+                    fs.Write(offsetBytes, 0, 8);
+                }
+            }
+
+            Log.LogMessage(MessageImportance.Normal,
+                "PatchVersionLanguageBundleSafe: Bundle restored, header offset updated to 0x" +
+                newBundleHeaderOffset.ToString("X"));
+        }
+
+        Log.LogMessage(MessageImportance.High,
+            "PatchVersionLanguageBundleSafe: Patched VERSIONINFO to en-US.");
+    }
+    catch (Exception ex)
+    {
+        Log.LogWarning("PatchVersionLanguageBundleSafe: " + ex.Message);
+    }
+    return true;
+}
+]]>
+      </Code>
+    </Task>
+  </UsingTask>
+
+  <!-- Build: patch DLL with Win32 API (safe, no bundle data) -->
+  <Target Name="PatchVersionLanguageTarget" AfterTargets="Build">
+    <PatchVersionLanguage TargetPath="$(TargetPath)" />
+  </Target>
+
+  <!-- Publish: patch exe with bundle-safe Win32 API (preserves single-file bundle) -->
+  <Target Name="PatchVersionLanguagePublish" AfterTargets="Publish">
+    <PropertyGroup>
+      <_PublishedExe>$(PublishDir)$(AssemblyName).exe</_PublishedExe>
+    </PropertyGroup>
+    <PatchVersionLanguageBundleSafe TargetPath="$(_PublishedExe)" Condition="Exists('$(_PublishedExe)')" />
+  </Target>
+</Project>

@@ -16,7 +16,7 @@
         <vm:MainViewModel />
     </Window.DataContext>
 
-    <Grid Focusable="False"
+    <Grid x:Name="WindowRoot" Focusable="False"
           FocusVisualStyle="{x:Null}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -67,26 +67,7 @@
                             <TextBox Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}"
                                      Style="{StaticResource MockupTextBoxStyle}" />
                         </Border>
-                        <Popup x:Name="UsernameWarningPopup"
-                               PlacementTarget="{Binding ElementName=UsernameBorder}"
-                               Placement="Bottom" HorizontalOffset="0" VerticalOffset="-4"
-                               AllowsTransparency="True" PopupAnimation="Fade"
-                               IsOpen="{Binding UsernameWarningVisible}"
-                               IsHitTestVisible="False">
-                            <Grid Width="{Binding ActualWidth, ElementName=UsernameBorder}">
-                                <!-- Body -->
-                                <Border Style="{StaticResource WarningPopupBorderStyle}" Margin="0,5,0,0">
-                                    <TextBlock Text="{Binding UsernameWarning}"
-                                               Style="{StaticResource WarningPopupTextStyle}" />
-                                </Border>
-                                <!-- Arrow (open path: stroke on sloped edges only, no base) -->
-                                <Path Data="M6,6 L12,0 L18,6"
-                                      Fill="{DynamicResource WarningPopupBg}"
-                                      Stroke="{DynamicResource WarningPopupBorder}" StrokeThickness="1"
-                                      HorizontalAlignment="Left" Margin="14,0,0,0"
-                                      VerticalAlignment="Top" />
-                            </Grid>
-                        </Popup>
+
 
                         <!-- License Name -->
                         <TextBlock Text="{Binding Text.LicenseName}"
@@ -97,26 +78,7 @@
                             <TextBox Text="{Binding LicenseName, UpdateSourceTrigger=PropertyChanged}"
                                      Style="{StaticResource MockupTextBoxStyle}" />
                         </Border>
-                        <Popup x:Name="LicenseWarningPopup"
-                               PlacementTarget="{Binding ElementName=LicenseNameBorder}"
-                               Placement="Bottom" HorizontalOffset="0" VerticalOffset="-4"
-                               AllowsTransparency="True" PopupAnimation="Fade"
-                               IsOpen="{Binding LicenseNameWarningVisible}"
-                               IsHitTestVisible="False">
-                            <Grid Width="{Binding ActualWidth, ElementName=LicenseNameBorder}">
-                                <!-- Body -->
-                                <Border Style="{StaticResource WarningPopupBorderStyle}" Margin="0,5,0,0">
-                                    <TextBlock Text="{Binding LicenseNameWarning}"
-                                               Style="{StaticResource WarningPopupTextStyle}" />
-                                </Border>
-                                <!-- Arrow (open path: stroke on sloped edges only, no base) -->
-                                <Path Data="M6,6 L12,0 L18,6"
-                                      Fill="{DynamicResource WarningPopupBg}"
-                                      Stroke="{DynamicResource WarningPopupBorder}" StrokeThickness="1"
-                                      HorizontalAlignment="Left" Margin="14,0,0,0"
-                                      VerticalAlignment="Top" />
-                            </Grid>
-                        </Popup>
+
 
                         <!-- Settings Card -->
                         <Border Background="{DynamicResource SettingsCardBg}"
@@ -561,5 +523,66 @@
             <Canvas x:Name="ConfettiCanvas" IsHitTestVisible="False" />
 
         </Grid>
+        <Canvas x:Name="WarningOverlayLayer" Grid.RowSpan="3" Panel.ZIndex="100"
+                IsHitTestVisible="False" ClipToBounds="True">
+<Grid x:Name="UsernameWarningOverlay" IsHitTestVisible="False"
+                                  Width="{Binding ActualWidth, ElementName=UsernameBorder}">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Opacity" Value="0" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding UsernameWarningVisible}" Value="True">
+                                <DataTrigger.EnterActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15" />
+                                </Storyboard></BeginStoryboard></DataTrigger.EnterActions>
+                                <DataTrigger.ExitActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15" />
+                                </Storyboard></BeginStoryboard></DataTrigger.ExitActions>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                                <!-- Body -->
+                                <Border Style="{StaticResource WarningPopupBorderStyle}" Margin="0,5,0,0">
+                                    <TextBlock Text="{Binding UsernameWarning}"
+                                               Style="{StaticResource WarningPopupTextStyle}" />
+                                </Border>
+                                <!-- Arrow (open path: stroke on sloped edges only, no base) -->
+                                <Path Data="M6,6 L12,0 L18,6"
+                                      Fill="{DynamicResource WarningPopupBg}"
+                                      Stroke="{DynamicResource WarningPopupBorder}" StrokeThickness="1"
+                                      HorizontalAlignment="Left" Margin="14,0,0,0"
+                                      VerticalAlignment="Top" />
+                            </Grid>
+<Grid x:Name="LicenseWarningOverlay" IsHitTestVisible="False"
+                                  Width="{Binding ActualWidth, ElementName=LicenseNameBorder}">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Opacity" Value="0" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding LicenseNameWarningVisible}" Value="True">
+                                <DataTrigger.EnterActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15" />
+                                </Storyboard></BeginStoryboard></DataTrigger.EnterActions>
+                                <DataTrigger.ExitActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15" />
+                                </Storyboard></BeginStoryboard></DataTrigger.ExitActions>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                                <!-- Body -->
+                                <Border Style="{StaticResource WarningPopupBorderStyle}" Margin="0,5,0,0">
+                                    <TextBlock Text="{Binding LicenseNameWarning}"
+                                               Style="{StaticResource WarningPopupTextStyle}" />
+                                </Border>
+                                <!-- Arrow (open path: stroke on sloped edges only, no base) -->
+                                <Path Data="M6,6 L12,0 L18,6"
+                                      Fill="{DynamicResource WarningPopupBg}"
+                                      Stroke="{DynamicResource WarningPopupBorder}" StrokeThickness="1"
+                                      HorizontalAlignment="Left" Margin="14,0,0,0"
+                                      VerticalAlignment="Top" />
+                            </Grid>
+        </Canvas>
     </Grid>
 </ui:FluentWindow>

@@ -23,7 +23,10 @@ public partial class MainWindow : FluentWindow
         InitializeComponent();
         Loaded += OnLoaded;
         Closing += OnClosing;
-        LocationChanged += OnLocationChanged;
+        LayoutUpdated += (_, _) => PositionWarnings();
+        Deactivated += (_, _) => HideWarnings();
+        StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) HideWarnings(); };
+        Closed += (_, _) => HideWarnings();
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
 
@@ -94,17 +97,26 @@ public partial class MainWindow : FluentWindow
         EncodingPillTranslate.BeginAnimation(TranslateTransform.XProperty, animation);
     }
 
-    private void OnLocationChanged(object? sender, EventArgs e)
+    private void HideWarnings()
     {
-        // Force WPF Popups to reposition when window moves
-        foreach (var popup in new[] { UsernameWarningPopup, LicenseWarningPopup })
+        if (DataContext is MainViewModel vm) vm.HideWarnings();
+    }
+
+    private void PositionWarnings()
+    {
+        if (!IsLoaded) return;
+        if (!IsActive || FrontPanel.Visibility != Visibility.Visible || _isFlipping)
         {
-            if (popup.IsOpen)
-            {
-                var offset = popup.HorizontalOffset;
-                popup.HorizontalOffset = offset + 1;
-                popup.HorizontalOffset = offset;
-            }
+            if (DataContext is MainViewModel vm && (vm.UsernameWarningVisible || vm.LicenseNameWarningVisible))
+                vm.HideWarnings();
+            return;
+        }
+        foreach (var pair in new[] { (UsernameBorder, UsernameWarningOverlay), (LicenseNameBorder, LicenseWarningOverlay) })
+        {
+            if (!pair.Item2.IsVisible) continue;
+            var point = pair.Item1.TranslatePoint(new Point(0, pair.Item1.ActualHeight - 4), WarningOverlayLayer);
+            if (Canvas.GetLeft(pair.Item2) != point.X) Canvas.SetLeft(pair.Item2, point.X);
+            if (Canvas.GetTop(pair.Item2) != point.Y) Canvas.SetTop(pair.Item2, point.Y);
         }
     }
 

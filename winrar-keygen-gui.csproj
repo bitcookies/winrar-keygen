@@ -11,10 +11,10 @@
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
 
     <!-- Version -->
-    <Version>4.3.0</Version>
-    <FileVersion>4.3.0.0</FileVersion>
-    <AssemblyVersion>4.3.0.0</AssemblyVersion>
-    <InformationalVersion>4.3.0.0</InformationalVersion>
+    <Version>4.3.1</Version>
+    <FileVersion>4.3.1.0</FileVersion>
+    <AssemblyVersion>4.3.1.0</AssemblyVersion>
+    <InformationalVersion>4.3.1.0</InformationalVersion>
     <NeutralLanguage>en-US</NeutralLanguage>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
@@ -33,6 +33,10 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DefineConstants>$(DefineConstants);SELF_CONTAINED</DefineConstants>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="tests/**/*.cs" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="WPF-UI" Version="3.0.5" />

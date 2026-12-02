@@ -1,0 +1,22 @@
+[
+  {
+    "input_user": "Github",
+    "input_license": "Single PC usage license",
+    "encoding": "ascii",
+    "user": "Github",
+    "license": "Single PC usage license",
+    "uid": "3a3d02329a32b63da7d8",
+    "item0": "a7d8753c5e7037d83011171578c57042fa30c506caae9954e4853d415ec594e4",
+    "item3": "609b185eede7ed46566b10bf033daa6384062b259194b1acbd"
+  },
+  {
+    "input_user": "测试用户",
+    "input_license": "个人使用",
+    "encoding": "utf8",
+    "user": "utf8:测试用户",
+    "license": "utf8:个人使用",
+    "uid": "576ded3ef25b2028f668",
+    "item0": "f668005eacc87a60911d577cd03454f2f2dc91738303c087828443f78f2857dd",
+    "item3": "608743dd28600457398c32a30d6f3c4800d11198a5eaba860f"
+  }
+]

@@ -100,17 +100,24 @@ public static class WinRarKeygenCore
         return hex;
     }
 
-    private static readonly Random _rng = new();
-
-    private static BigInt GenerateRandomInteger()
+    internal static BigInt SampleNonzeroScalar(BigInt order, Action<byte[]> fillBytes)
     {
-        ushort[] raw = new ushort[15];
-        for (int i = 0; i < 15; i++)
+        if (order.Value <= 1) throw new ArgumentOutOfRangeException(nameof(order));
+        int bits = order.BitLength();
+        byte[] bytes = new byte[(bits + 7) / 8];
+        byte mask = (byte)(0xff >> ((8 - bits % 8) % 8));
+        BigInt candidate;
+        do
         {
-            raw[i] = (ushort)_rng.Next(0, 0x10000);
-        }
-        return new BigInt(false, raw);
+            fillBytes(bytes);
+            bytes[^1] &= mask;
+            candidate = new BigInt(false, bytes, true);
+        } while (candidate.IsZero() || candidate.Value >= order.Value);
+        return candidate;
     }
+
+    private static BigInt GenerateRandomInteger() =>
+        SampleNonzeroScalar(WinRarConfig.Order, bytes => RandomNumberGenerator.Fill(bytes));
 
     private static BigInt GenerateHashInteger(byte[] message)
     {

@@ -131,8 +131,52 @@ public sealed class AppText
         SaveDialogFilter = "密钥文件 (*.key)|*.key|所有文件 (*.*)|*.*"
     };
 
+    public static AppText HongKongChinese { get; } = new()
+    {
+        Username = "用戶名稱",
+        LicenseName = "授權名稱",
+        Encoding = "編碼",
+        Output = "輸出",
+        Browse = "瀏覽",
+        ActivateWinRar = "啟用 WinRAR",
+        WriteTo = "寫入至 ",
+        GenerateKey = "產生金鑰",
+        Settings = "設定",
+        Back = "返回",
+        CheckForUpdatesTooltip = "檢查更新",
+        Appearance = "外觀",
+        Theme = "主題",
+        Language = "語言",
+        WindowsDefault = "跟隨系統",
+        Light = "淺色",
+        Dark = "深色",
+        RememberSettings = "記住設定",
+        RememberSettingsDescription = "下次開啟時保留個人偏好設定",
+        AutofillLicenseName = "自動填寫授權名稱",
+        AutofillLicenseNameDescription = "預設使用 Single PC usage license",
+        BackUpExistingKey = "備份現有金鑰",
+        BackUpExistingKeyDescription = "覆寫前先備份 rarreg.key",
+        CheckForUpdates = "檢查更新",
+        CheckForUpdatesDescription = "自動檢查 GitHub 是否有新版本",
+        GeneratedKey = "已產生的金鑰",
+        Generated = "已產生",
+        Copy = "複製",
+        Copied = "已複製",
+        KeyWrittenTo = "金鑰已寫入至 ",
+        Saved = "已儲存",
+        Activated = "已啟用",
+        ErrorPrefix = "錯誤",
+        CheckingForUpdates = "正在檢查更新",
+        LatestVersion = "你正使用最新版本",
+        AsciiWarning = "含有非 ASCII 字元，授權中的名稱可能會顯示為亂碼。",
+        AnsiWarning = "含有非 ASCII 字元。ANSI 編碼視乎系統地區設定，在其他系統上可能會顯示為亂碼。",
+        UsernameNonAsciiError = "用戶名稱含有非 ASCII 字元，請改用 UTF-8 編碼。",
+        LicenseNameNonAsciiError = "授權名稱含有非 ASCII 字元，請改用 UTF-8 編碼。",
+        SaveDialogFilter = "金鑰檔案 (*.key)|*.key|所有檔案 (*.*)|*.*"
+    };
+
     public static AppText FromLanguageMode(string languageMode)
     {
-        return languageMode == "zh-CN" ? SimplifiedChinese : English;
+        return languageMode switch { "zh-CN" => SimplifiedChinese, "zh-HK" => HongKongChinese, _ => English };
     }
 }

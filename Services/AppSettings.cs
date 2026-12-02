@@ -119,6 +119,13 @@ public class AppSettings
             return "zh-CN";
         }
 
+        if (name.Equals("zh-HK", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("zh-MO", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("zh-TW", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("zh-Hant", StringComparison.OrdinalIgnoreCase) ||
+            parentName.Equals("zh-Hant", StringComparison.OrdinalIgnoreCase))
+            return "zh-HK";
+
         return "en-US";
     }
 
@@ -138,6 +145,7 @@ public class AppSettings
         {
             "en-US" => "en-US",
             "zh-CN" => "zh-CN",
+            "zh-HK" => "zh-HK",
             _ => "System"
         };
     }

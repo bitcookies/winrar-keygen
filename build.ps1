@@ -1,5 +1,5 @@
 # build.ps1 - Build all 4 variants of winrar-keygen-gui.exe
-# Usage: powershell -ExecutionPolicy Bypass -File build.ps1
+# Usage: pwsh -ExecutionPolicy Bypass -File build.ps1
 
 param(
     [string]$Configuration = "Release",
@@ -7,6 +7,15 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+Set-Location -LiteralPath $PSScriptRoot
+$repoRoot = [IO.Path]::GetFullPath($PSScriptRoot)
+$OutputDir = [IO.Path]::GetFullPath((Join-Path $repoRoot $OutputDir))
+if (-not $OutputDir.StartsWith($repoRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'Output directory must be inside this repository, below its root.'
+}
+dotnet run --project tests/Core.Tests/Core.Tests.csproj -c $Configuration
+if ($LASTEXITCODE -ne 0) { throw 'Regression tests failed.' }
 
 $variants = @(
     @{ RID = "win-x64";  SelfContained = "true";  Label = "x64" }
@@ -40,6 +49,7 @@ foreach ($v in $variants) {
 
     $publishArgs = @(
         "publish"
+        "winrar-keygen-gui.csproj"
         "-c", $Configuration
         "-r", $rid
         "--self-contained", $sc
@@ -52,7 +62,7 @@ foreach ($v in $variants) {
         $publishArgs += "-p:PublishReadyToRun=true"
     }
 
-    dotnet @publishArgs 2>&1 | Out-Null
+    dotnet @publishArgs
 
     if ($LASTEXITCODE -eq 0) {
         $exe = Get-ChildItem -Path $dest -Filter "winrar-keygen-gui.exe" -ErrorAction SilentlyContinue

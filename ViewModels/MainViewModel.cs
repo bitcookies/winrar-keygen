@@ -149,7 +149,8 @@ public partial class MainViewModel : ObservableObject
         [
             new("System", Text.WindowsDefault),
             new("en-US", "English"),
-            new("zh-CN", "简体中文")
+            new("zh-CN", "简体中文"),
+            new("zh-HK", "繁體中文")
         ];
 
         _settings = AppSettings.Load();
