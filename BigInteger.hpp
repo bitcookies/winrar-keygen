@@ -1,6 +1,7 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include <cstring>
 #ifdef _MSC_VER
 #pragma warning(push)
 #pragma warning(disable: 4146 4244 4267)

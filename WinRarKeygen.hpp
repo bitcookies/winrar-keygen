@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -25,6 +26,27 @@
 #else
 #define BSWAP32(x) __builtin_bswap32(x)
 #endif
+
+namespace winrar_keygen_detail {
+    // Rejection sampling avoids the bias introduced by reducing random bytes
+    // modulo the group order. FillBytes must fill the entire requested buffer.
+    template<typename FillBytes>
+    BigInteger SampleNonzeroScalar(const BigInteger& Order, FillBytes&& Fill) {
+        if (Order <= BigInteger(1)) {
+            throw std::invalid_argument("The group order must be greater than one.");
+        }
+        const size_t Bits = Order.BitLength();
+        std::vector<uint8_t> Bytes((Bits + 7) / 8);
+        const uint8_t Mask = static_cast<uint8_t>(0xffu >> ((8 - Bits % 8) % 8));
+        BigInteger Candidate;
+        do {
+            Fill(Bytes.data(), Bytes.size());
+            Bytes.back() &= Mask;
+            Candidate.Load(false, Bytes.data(), Bytes.size(), true);
+        } while (Candidate.IsZero() || Candidate >= Order);
+        return Candidate;
+    }
+}
 
 template<typename __ConfigType>
 class WinRarKeygen {
@@ -117,8 +139,7 @@ private:
     }
 
     // Fill the buffer with cryptographically secure random bytes from the
-    // operating system CSPRNG. The per-signature nonce `k` MUST be unpredictable,
-    // otherwise the private key can be recovered from the signatures.
+    // operating system CSPRNG, without time-based seeds or shared rand() state.
     static void FillSecureRandom(void* lpBuffer, size_t cbBuffer) {
         if (cbBuffer == 0) {
             return;
@@ -146,6 +167,9 @@ private:
                 }
                 throw std::runtime_error("Failed to acquire cryptographically secure random bytes.");
             }
+            if (n == 0) {
+                throw std::runtime_error("The system random source returned no bytes.");
+            }
             p += n;
             remaining -= static_cast<size_t>(n);
         }
@@ -166,18 +190,8 @@ private:
     }
 
     static BigInteger GenerateRandomInteger() {
-        // A 256-bit candidate reduced modulo `Order` yields a nonce that is
-        // uniformly distributed in [1, Order - 1], matching the SM2 requirement.
-        uint8_t RawRandomInteger[32] = {};
-        BigInteger Random;
-
-        do {
-            FillSecureRandom(RawRandomInteger, sizeof(RawRandomInteger));
-            Random.Load(false, RawRandomInteger, sizeof(RawRandomInteger), true);
-            Random %= __ConfigType::Order;
-        } while (Random.IsZero());
-
-        return Random;
+        return winrar_keygen_detail::SampleNonzeroScalar(
+            __ConfigType::Order, FillSecureRandom);
     }
 
     static BigInteger GenerateHashInteger(const void* lpMessage, size_t cbMessage) {
