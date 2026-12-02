@@ -1,4 +1,6 @@
 name: WinRAR Keygen
+permissions:
+  contents: read
 on: 
   workflow_dispatch:
     inputs:
@@ -34,8 +36,7 @@ jobs:
     - name: Generating License
       shell: pwsh
       run: |
-        bin/x64-Release/winrar-keygen.exe "${{ env.KEY_USERNAME }}" "${{ env.KEY_LICENSE_NAME }}" -e ${{ env.KEY_ENCODING }}
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        ./scripts/generate-license.ps1
 
     - name: Uploading License
       uses: actions/upload-artifact@v7.0.1

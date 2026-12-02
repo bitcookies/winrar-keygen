@@ -1,7 +1,15 @@
 name: Build All Platforms
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+permissions:
+  contents: read
 on:
+  push:
+    branches: [master, dev/review-pr-47]
+    paths-ignore: ['**/*.md', '**/*.markdown', 'assets/**']
+  pull_request:
+    branches: [master]
+    paths-ignore: ['**/*.md', '**/*.markdown', 'assets/**']
   workflow_dispatch:
     inputs:
       windows_x64:
@@ -32,11 +40,20 @@ on:
 jobs:
   # --- Windows x64 build (MSBuild + vcpkg) ---
   windows-x64:
-    if: ${{ inputs.windows_x64 }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.windows_x64 }}
     name: Windows x64
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v7.0.0
+
+      - name: Test committed executable and generation workflows
+        shell: pwsh
+        run: |
+          Get-Command 7z -ErrorAction Stop | Out-Null
+          python tests/test_cli.py --binary bin/x64-Release/winrar-keygen.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/test_workflows.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11.6
@@ -103,6 +120,11 @@ jobs:
         run: |
           msbuild winrar-keygen.vcxproj /p:Configuration=Release /p:Platform=x64 /p:VcpkgEnableManifest=true /p:VcpkgManifestInstall=false
 
+      - name: Build and test (runtime)
+        shell: pwsh
+        run: |
+          ./scripts/test-windows.ps1 -Platform x64 -DependencyRoot "$env:GITHUB_WORKSPACE/vcpkg_installed/x64-windows-static/x64-windows-static"
+
       - name: Prepare artifact
         shell: pwsh
         run: |
@@ -116,7 +138,7 @@ jobs:
 
   # --- Windows x86 build (MSBuild + vcpkg) ---
   windows-x86:
-    if: ${{ inputs.windows_x86 }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.windows_x86 }}
     name: Windows x86
     runs-on: windows-2025
     steps:
@@ -187,6 +209,11 @@ jobs:
         run: |
           msbuild winrar-keygen.vcxproj /p:Configuration=Release /p:Platform=Win32 /p:VcpkgEnableManifest=true /p:VcpkgManifestInstall=false
 
+      - name: Build and test (runtime)
+        shell: pwsh
+        run: |
+          ./scripts/test-windows.ps1 -Platform Win32 -DependencyRoot "$env:GITHUB_WORKSPACE/vcpkg_installed/x86-windows-static/x86-windows-static"
+
       - name: Prepare artifact
         shell: pwsh
         run: |
@@ -200,7 +227,7 @@ jobs:
 
   # --- Windows ARM64 build (MSBuild + vcpkg) ---
   windows-arm64:
-    if: ${{ inputs.windows_arm64 }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.windows_arm64 }}
     name: Windows ARM64
     runs-on: windows-2025
     steps:
@@ -271,6 +298,11 @@ jobs:
         run: |
           msbuild winrar-keygen.vcxproj /p:Configuration=Release /p:Platform=ARM64 /p:VcpkgEnableManifest=true /p:VcpkgManifestInstall=false
 
+      - name: Build and test (compile only)
+        shell: pwsh
+        run: |
+          ./scripts/test-windows.ps1 -Platform ARM64 -DependencyRoot "$env:GITHUB_WORKSPACE/vcpkg_installed/arm64-windows-static/arm64-windows-static" -CompileOnly
+
       - name: Prepare artifact
         shell: pwsh
         run: |
@@ -284,7 +316,7 @@ jobs:
 
   # --- Linux x64 build (CMake) ---
   linux-x64:
-    if: ${{ inputs.linux_x64 }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.linux_x64 }}
     name: Linux x64
     runs-on: ubuntu-latest
     steps:
@@ -301,6 +333,9 @@ jobs:
           cmake .. -DCMAKE_BUILD_TYPE=Release
           cmake --build . --config Release
 
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
       - name: Prepare artifact
         run: |
           cp build/winrar-keygen winrar-keygen-linux-x64
@@ -314,7 +349,7 @@ jobs:
 
   # --- Linux ARM64 build (native runner) ---
   linux-arm64:
-    if: ${{ inputs.linux_arm64 }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.linux_arm64 }}
     name: Linux ARM64
     runs-on: ubuntu-24.04-arm
     steps:
@@ -331,6 +366,9 @@ jobs:
           cmake .. -DCMAKE_BUILD_TYPE=Release
           cmake --build . --config Release
 
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
       - name: Prepare artifact
         run: |
           cp build/winrar-keygen winrar-keygen-linux-arm64
@@ -344,7 +382,7 @@ jobs:
 
   # --- macOS ARM64 build (CMake) ---
   macos:
-    if: ${{ inputs.macos_arm64 }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.macos_arm64 }}
     name: macOS ARM64
     runs-on: macos-latest
     steps:
@@ -358,6 +396,9 @@ jobs:
           mkdir build && cd build
           cmake .. -DCMAKE_BUILD_TYPE=Release
           cmake --build . --config Release
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
 
       - name: Prepare artifact
         run: |
