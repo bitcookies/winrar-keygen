@@ -44,7 +44,7 @@ jobs:
     name: Windows x64
     runs-on: windows-2025
     steps:
-      - uses: actions/checkout@v7.0.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Test committed executable and generation workflows
         shell: pwsh
@@ -131,7 +131,7 @@ jobs:
           Copy-Item "bin/x64-Release/winrar-keygen.exe" "winrar-keygen-x64.exe"
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v7.0.1
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: winrar-keygen-x64
           path: winrar-keygen-x64.exe
@@ -142,7 +142,7 @@ jobs:
     name: Windows x86
     runs-on: windows-2025
     steps:
-      - uses: actions/checkout@v7.0.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11.6
@@ -220,7 +220,7 @@ jobs:
           Copy-Item "bin/Win32-Release/winrar-keygen.exe" "winrar-keygen-x86.exe"
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v7.0.1
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: winrar-keygen-x86
           path: winrar-keygen-x86.exe
@@ -231,7 +231,7 @@ jobs:
     name: Windows ARM64
     runs-on: windows-2025
     steps:
-      - uses: actions/checkout@v7.0.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11.6
@@ -309,7 +309,7 @@ jobs:
           Copy-Item "bin/ARM64-Release/winrar-keygen.exe" "winrar-keygen-arm64.exe"
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v7.0.1
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: winrar-keygen-arm64
           path: winrar-keygen-arm64.exe
@@ -320,7 +320,7 @@ jobs:
     name: Linux x64
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7.0.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Install dependencies
         run: |
@@ -342,7 +342,7 @@ jobs:
           chmod +x winrar-keygen-linux-x64
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v7.0.1
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: winrar-keygen-linux-x64
           path: winrar-keygen-linux-x64
@@ -353,7 +353,7 @@ jobs:
     name: Linux ARM64
     runs-on: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@v7.0.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Install dependencies
         run: |
@@ -375,7 +375,7 @@ jobs:
           chmod +x winrar-keygen-linux-arm64
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v7.0.1
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: winrar-keygen-linux-arm64
           path: winrar-keygen-linux-arm64
@@ -386,7 +386,7 @@ jobs:
     name: macOS ARM64
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v7.0.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Install dependencies
         run: brew list gmp &>/dev/null || brew install gmp
@@ -406,7 +406,7 @@ jobs:
           chmod +x winrar-keygen-macos-arm64
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v7.0.1
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: winrar-keygen-macos-arm64
           path: winrar-keygen-macos-arm64
